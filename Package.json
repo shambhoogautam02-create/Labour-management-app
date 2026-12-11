@@ -1,0 +1,9 @@
+{
+"name": "gautam-labour-manager",
+"version": "1.0.0",
+"description": "Gautam Labour Manager API Server",
+"main": "server.js",
+"scripts": {
+"start": "node server.js"
+}
+}
