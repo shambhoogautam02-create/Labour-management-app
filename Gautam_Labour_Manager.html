@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gautam Labour Manager</title>
+<style>
+:root{--blue:#174ea6;--bg:#f3f6fb;--card:#fff;--text:#172033;--muted:#667085;--green:#16834a;--red:#c0392b}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"Noto Sans Devanagari",sans-serif;background:var(--bg);color:var(--text)}
+header{background:var(--blue);color:white;padding:16px;position:sticky;top:0;z-index:5}header h1{font-size:20px;margin:0}header small{opacity:.9}
+nav{display:flex;gap:6px;padding:9px;background:#fff;position:sticky;top:66px;z-index:4;overflow:auto}
+nav button{white-space:nowrap;border:0;border-radius:9px;padding:10px 12px;background:#e8eef9;color:#17345f;font-weight:650}
+nav button.active{background:var(--blue);color:#fff}
+main{padding:12px;max-width:900px;margin:auto}.page{display:none}.page.active{display:block}
+.card{background:var(--card);border-radius:13px;padding:14px;margin:10px 0;box-shadow:0 2px 9px #17203310}
+h2{font-size:19px;margin:4px 0 12px}h3{font-size:16px;margin:4px 0 10px}
+label{display:block;font-size:13px;color:var(--muted);margin:9px 0 4px}
+input,select,textarea{width:100%;padding:11px;border:1px solid #cbd5e1;border-radius:8px;font:inherit;background:#fff}
+button.primary,.btn{border:0;border-radius:9px;padding:11px 14px;background:var(--blue);color:white;font-weight:650;cursor:pointer}
+.attendance-choices{display:flex;gap:6px;margin-top:10px}
+.attendance-choices .choice{flex:1;min-width:0;padding:10px 4px;border:1px solid #cbd5e1;border-radius:9px;background:#f8fafc;color:#344054;font-size:13px;font-weight:650}
+.attendance-choices .choice.selected{background:var(--blue);border-color:var(--blue);color:#fff}
+@media(max-width:360px){.attendance-choices .choice{font-size:11px;padding:9px 2px}}
+button.secondary{border:0;border-radius:9px;padding:9px 12px;background:#e8eef9;color:#17345f;font-weight:600}
+button.danger{background:#fff0ef;color:var(--red);border:0;border-radius:8px;padding:8px 10px}
+.row{display:flex;gap:9px;align-items:center;flex-wrap:wrap}.row>*{flex:1}.muted{color:var(--muted);font-size:13px}
+.worker{border:1px solid #e2e8f0;border-radius:10px;padding:11px;margin:8px 0}
+.workerline{display:flex;gap:8px;align-items:center}.workerline .name{flex:1;font-weight:650}.workerline input[type=checkbox]{width:22px;height:22px;flex:0}
+.badge{display:inline-block;background:#edf5ff;color:#174ea6;padding:4px 8px;border-radius:20px;font-size:12px}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}.stat{background:#f7f9fc;padding:12px;border-radius:9px}.stat b{display:block;font-size:19px;margin-top:4px}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{padding:9px 6px;border-bottom:1px solid #e5e7eb;text-align:left}th{background:#f7f9fc}
+.tablewrap{overflow-x:auto}.hidden{display:none!important}
+.notice{padding:10px;background:#fff8df;border-radius:9px;font-size:13px}
+@media(min-width:650px){.stats{grid-template-columns:repeat(4,1fr)}}
+@media print{header,nav,.no-print,button{display:none!important}body{background:#fff}main{max-width:none;padding:0}.page{display:none!important}#report.page{display:block!important}.card{box-shadow:none;border:0;padding:0}table{font-size:11px}}
+</style>
+</head>
+<body>
+<header><h1>Gautam Labour Manager</h1><small>मजदूरों की हाजिरी और हिसाब — ऑफलाइन</small></header>
+<nav class="no-print">
+<button class="active" data-page="attendance">हाजिरी</button>
+<button data-page="accounts">हिसाब-किताब</button>
+<button data-page="workers">मजदूर</button>
+<button data-page="report">रिपोर्ट / PDF</button>
+</nav>
+<main>
+<section id="attendance" class="page active">
+ <div class="card">
+  <h2>आज की हाजिरी</h2>
+  <div class="row"><div><label>तारीख</label><div class="row" style="gap:5px;flex-wrap:nowrap"><button class="secondary" id="prevDate" type="button" aria-label="पिछली तारीख">⏪</button><input type="date" id="attDate" style="min-width:0"><button class="secondary" id="nextDate" type="button" aria-label="अगली तारीख">⏩</button></div></div><div><label>सबकी हाजिरी</label><button class="secondary" id="allPresent" style="width:100%;margin-top:4px">सभी उपस्थित करें</button></div></div>
+  <div id="attendanceList"></div>
+  <button class="primary" id="saveAttendance" style="width:100%;margin-top:10px">हाजिरी सेव करें</button>
+  <p class="muted">पूरा दिन = 1, आधा दिन = 0.5, अनुपस्थित = 0। सेव करने पर डेटा इसी फोन में रहेगा।</p>
+ </div>
+ <div class="card"><h3>आज का सारांश</h3><div id="todaySummary" class="muted">हाजिरी सेव होने के बाद सारांश दिखेगा।</div></div>
+</section>
+
+<section id="accounts" class="page">
+ <div class="card"><h2>मजदूर का खाता</h2><label>मजदूर चुनें</label><select id="accountWorker"></select><div id="accountDetails"></div></div>
+ <div class="card">
+  <h3>पेमेंट दर्ज करें</h3><label>मजदूर</label><select id="paymentWorker"></select>
+  <div class="row"><div><label>तारीख</label><input type="date" id="payDate"></div><div><label>दी गई रकम (₹)</label><input type="number" id="payAmount" min="0" step="0.01" placeholder="जैसे 1000"></div></div>
+  <label>भुगतान का माध्यम</label><select id="payMethod"><option value="Cash">Cash</option><option value="UPI">UPI</option><option value="Bank">Bank Transfer</option><option value="Other">अन्य</option></select>
+  <label>कमेंट / नोट (वैकल्पिक)</label><input id="payNote" placeholder="जैसे एडवांस / साप्ताहिक भुगतान">
+  <button class="primary" id="savePayment" style="width:100%;margin-top:10px">पेमेंट सेव करें</button>
+ </div>
+</section>
+
+<section id="workers" class="page">
+ <div class="card"><h2>नया मजदूर जोड़ें</h2>
+  <label>मजदूर का नाम</label><input id="newName" placeholder="पूरा नाम">
+  <div class="row"><div><label>मोबाइल नंबर (लॉगिन आईडी)</label><input id="newPhone" type="tel" inputmode="numeric" maxlength="10" placeholder="10 अंकों का मोबाइल नंबर" required></div><div><label>दिहाड़ी (₹)</label><input id="newWage" type="number" min="0" step="0.01" placeholder="जैसे 500"></div></div>
+  <label>मजदूर का लॉगिन पासवर्ड</label><input id="newPassword" type="password" minlength="6" autocomplete="new-password" placeholder="कम से कम 6 अक्षर">
+  <p class="muted">यही मोबाइल नंबर और पासवर्ड मजदूर अपने ऐप में लॉगिन करने के लिए इस्तेमाल करेगा।</p>
+  <button class="primary" id="addWorker" style="width:100%;margin-top:10px">मजदूर जोड़ें</button>
+ </div>
+ <div class="card"><h2>मजदूरों की सूची</h2><div id="workerList"></div></div>
+</section>
+
+<section id="report" class="page">
+ <div class="card">
+  <h2>महीने की रिपोर्ट</h2>
+  <div class="row"><div><label>महीना</label><input type="month" id="reportMonth"></div><div><label>रिपोर्ट</label><button class="primary" id="printReport" style="width:100%;margin-top:4px">PDF / प्रिंट करें</button></div></div>
+  <div id="reportContent"></div>
+ </div>
+</section>
+<div class="card no-print">
+ <h3>डेटा बैकअप</h3>
+ <p class="muted">फोन बदलने या ऐप हटाने से पहले बैकअप डाउनलोड करें। बैकअप फ़ाइल सुरक्षित रखें।</p>
+ <div class="row"><button class="secondary" id="exportData">बैकअप डाउनलोड</button><button class="secondary" id="importButton">बैकअप वापस लाएँ</button></div>
+ <input type="file" id="importFile" accept="application/json" class="hidden">
+ <p class="muted" id="saveStatus">डेटा इस फोन के ब्राउज़र में सेव होता है।</p>
+</div>
+
+<div class="card no-print" id="cloudSettings">
+ <h3>Cloud API कनेक्शन</h3>
+ <label>API Server URL</label><input id="apiBase" placeholder="उदाहरण: https://your-domain.com/api">
+ <label>मालिक का API Token</label><input id="adminToken" type="password" placeholder="Server admin token">
+ <button class="secondary" id="connectCloud" style="width:100%;margin-top:8px">कनेक्ट और डेटा सिंक करें</button>
+ <p class="muted" id="cloudStatus">API सेट करने के बाद हाजिरी और भुगतान दूसरे मोबाइल पर भी उपलब्ध होंगे।</p>
+</div>
+</main>
+<script>
+const KEY='gautam_labour_manager_v1';
+let db={workers:[],attendance:[],payments:[]};
+try{const old=JSON.parse(localStorage.getItem(KEY));if(old&&Array.isArray(old.workers))db=old}catch(e){}
+const $=id=>document.getElementById(id);
+const today=()=>new Date().toISOString().slice(0,10);
+$('attDate').value=today();$('payDate').value=today();$('reportMonth').value=today().slice(0,7);
+function save(){
+ localStorage.setItem(KEY,JSON.stringify(db));
+ $('saveStatus').textContent='फोन में सेव हुआ: '+new Date().toLocaleString('hi-IN');
+ syncToCloud();
+}
+const API_CFG='glm_api_config_v1';
+function apiConfig(){try{return JSON.parse(localStorage.getItem(API_CFG)||'{}')}catch(e){return {}}}
+function setCloudStatus(t){const el=$('cloudStatus');if(el)el.textContent=t;}
+async function syncToCloud(){
+ const c=apiConfig();if(!c.base||!c.token)return;
+ try{
+  const r=await fetch(c.base.replace(/\/$/,'')+'/owner/data',{method:'PUT',headers:{'Content-Type':'application/json','Authorization':'Bearer '+c.token},body:JSON.stringify(db)});
+  if(!r.ok)throw new Error('HTTP '+r.status);
+  setCloudStatus('Cloud पर डेटा सिंक हो गया।');
+ }catch(e){setCloudStatus('Cloud sync नहीं हुआ; फोन में डेटा सुरक्षित है। इंटरनेट/API जाँचें।');}
+}
+function mergeRows(remoteRows,localRows,keyFn){
+ const m=new Map();(remoteRows||[]).forEach(x=>m.set(keyFn(x),x));(localRows||[]).forEach(x=>m.set(keyFn(x),x));return [...m.values()];
+}
+async function pullFromCloud(){
+ const c=apiConfig();if(!c.base||!c.token)return;
+ try{
+  const r=await fetch(c.base.replace(/\/$/,'')+'/owner/data',{headers:{'Authorization':'Bearer '+c.token}});
+  if(!r.ok)throw new Error('HTTP '+r.status);
+  const remote=await r.json();
+  if(Array.isArray(remote.workers)&&Array.isArray(remote.attendance)&&Array.isArray(remote.payments)){
+   db={
+    workers:mergeRows(remote.workers,db.workers,x=>x.id),
+    attendance:mergeRows(remote.attendance,db.attendance,x=>x.wid+'|'+x.date),
+    payments:mergeRows(remote.payments,db.payments,x=>x.id)
+   };
+   localStorage.setItem(KEY,JSON.stringify(db));render();
+   setCloudStatus('फोन और Cloud का डेटा मिलाकर लोड हो गया।');
+  }
+ }catch(e){setCloudStatus('Cloud से डेटा नहीं मिला; फोन का मौजूदा डेटा दिखाया जा रहा है।');}
+}
+
+function money(n){return '₹'+(Number(n)||0).toLocaleString('en-IN',{maximumFractionDigits:2});}
+function activeWorkers(){return db.workers.filter(w=>w.active)}
+function workDays(wid,month){return db.attendance.filter(a=>a.wid===wid&&(!month||a.date.startsWith(month))).reduce((s,a)=>s+Number(a.days||0),0)}
+function earned(wid,month){return db.attendance.filter(a=>a.wid===wid&&(!month||a.date.startsWith(month))).reduce((s,a)=>{let w=db.workers.find(x=>x.id===wid);return s+Number(a.days||0)*Number(a.wage??w?.wage??0)},0)}
+function paid(wid,month){return db.payments.filter(p=>p.wid===wid&&(!month||p.date.startsWith(month))).reduce((s,p)=>s+Number(p.amount||0),0)}
+function balance(wid){return earned(wid)-paid(wid)}
+function render(){
+ const ws=activeWorkers();
+ $('attendanceList').innerHTML=ws.length?ws.map(w=>{let a=db.attendance.find(x=>x.wid===w.id&&x.date===$('attDate').value);return `<div class="worker"><div class="workerline"><span class="name">${esc(w.name)} <span class="badge">${money(w.wage)}/दिन</span></span></div><div class="attendance-choices" role="group" aria-label="${esc(w.name)} की हाजिरी"><button type="button" class="choice ${!a||a.days==0?'selected':''}" data-day="${w.id}" data-value="0">अनुपस्थित</button><button type="button" class="choice ${a?.days==0.5?'selected':''}" data-day="${w.id}" data-value="0.5">आधा दिन</button><button type="button" class="choice ${a?.days==1?'selected':''}" data-day="${w.id}" data-value="1">पूरा दिन</button></div></div>`}).join(''):'<p class="muted">अभी कोई सक्रिय मजदूर नहीं। पहले मजदूर जोड़ें।</p>';
+ const opts=ws.map(w=>`<option value="${w.id}">${esc(w.name)}</option>`).join('');
+ $('accountWorker').innerHTML=opts;$('paymentWorker').innerHTML=opts;
+ if(!ws.length){$('accountDetails').innerHTML='';}
+ renderWorkers();renderAccount();renderReport();renderToday();
+}
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function renderWorkers(){$('workerList').innerHTML=db.workers.length?db.workers.map(w=>`<div class="worker"><b>${esc(w.name)}</b> <span class="badge">${w.active?'सक्रिय':'बंद खाता'}</span><div class="muted">${esc(w.phone||'मोबाइल नहीं')} · दिहाड़ी ${money(w.wage)}</div><div class="row" style="margin-top:8px"><button class="secondary" onclick="setWorkerPassword('${w.id}')">लॉगिन पासवर्ड बनाएँ / बदलें</button><button class="secondary" onclick="changeWage('${w.id}')">दिहाड़ी बदलें</button>${w.active?`<button class="danger" onclick="archiveWorker('${w.id}')">खाता बंद करें</button>`:`<button class="secondary" onclick="restoreWorker('${w.id}')">फिर सक्रिय करें</button>`}</div></div>`).join(''):'<p class="muted">कोई मजदूर नहीं जोड़ा गया।</p>'}
+function renderAccount(){let id=$('accountWorker').value;let w=db.workers.find(x=>x.id===id);if(!w){$('accountDetails').innerHTML='';return}
+ let days=workDays(id),e=earned(id),p=paid(id);
+ let rows=db.attendance.filter(a=>a.wid===id).sort((a,b)=>b.date.localeCompare(a.date)).map(a=>`<tr><td>${a.date}</td><td>${a.days==1?'पूरा दिन':a.days==.5?'आधा दिन':'अनुपस्थित'}</td><td>${money(a.wage*a.days)}</td></tr>`).join('');
+ let pays=db.payments.filter(x=>x.wid===id).sort((a,b)=>b.date.localeCompare(a.date)).map(a=>`<tr><td>${a.date}</td><td>पेमेंट</td><td>-${money(a.amount)}</td></tr>`).join('');
+ $('accountDetails').innerHTML=`<div class="stats"><div class="stat">कुल काम के दिन<b>${days}</b></div><div class="stat">कुल मजदूरी<b>${money(e)}</b></div><div class="stat">कुल पेमेंट<b>${money(p)}</b></div><div class="stat">बाकी बकाया<b>${money(e-p)}</b></div></div><h3 style="margin-top:16px">हाजिरी हिस्ट्री</h3><div class="tablewrap"><table><tr><th>तारीख</th><th>हाजिरी</th><th>मजदूरी</th></tr>${rows||'<tr><td colspan="3">अभी कोई हाजिरी नहीं</td></tr>'}</table></div><h3 style="margin-top:16px">पेमेंट हिस्ट्री</h3><div class="tablewrap"><table><tr><th>तारीख</th><th>विवरण</th><th>रकम</th></tr>${pays||'<tr><td colspan="3">अभी कोई पेमेंट नहीं</td></tr>'}</table></div>`;
+}
+function renderToday(){let date=$('attDate').value;let entries=db.attendance.filter(a=>a.date===date);let count=entries.filter(a=>a.days>0).length;let days=entries.reduce((s,a)=>s+Number(a.days),0);$('todaySummary').textContent=`${date}: ${count} मजदूर उपस्थित, कुल ${days} कार्य-दिवस दर्ज।`;}
+function renderReport(){let m=$('reportMonth').value||today().slice(0,7);let ws=db.workers;let rows=ws.map(w=>{let d=workDays(w.id,m),e=earned(w.id,m),p=paid(w.id,m);return `<tr><td>${esc(w.name)}${w.active?'':' (बंद)'}</td><td>${d}</td><td>${money(e)}</td><td>${money(p)}</td><td>${money(e-p)}</td></tr>`}).join('');let totals=ws.reduce((s,w)=>({d:s.d+workDays(w.id,m),e:s.e+earned(w.id,m),p:s.p+paid(w.id,m)}),{d:0,e:0,p:0});$('reportContent').innerHTML=`<h3>${m} — सभी मजदूरों का हिसाब</h3><div class="tablewrap"><table><thead><tr><th>मजदूर</th><th>दिन</th><th>मजदूरी</th><th>दिया</th><th>बाकी</th></tr></thead><tbody>${rows||'<tr><td colspan="5">कोई रिकॉर्ड नहीं</td></tr>'}<tr><th>कुल</th><th>${totals.d}</th><th>${money(totals.e)}</th><th>${money(totals.p)}</th><th>${money(totals.e-totals.p)}</th></tr></tbody></table></div><p class="muted">रिपोर्ट में चुने हुए महीने की हाजिरी और पेमेंट शामिल हैं।</p>`}
+$('addWorker').onclick=async()=>{
+ let name=$('newName').value.trim(),phone=$('newPhone').value.trim(),pass=$('newPassword').value,wage=Number($('newWage').value);
+ if(!name||$('newWage').value===''||wage<0){alert('मजदूर का नाम और सही दिहाड़ी भरें।');return}
+ if(!/^\d{10}$/.test(phone)){alert('लॉगिन आईडी के लिए 10 अंकों का सही मोबाइल नंबर भरें।');return}
+ if(pass.length<6){alert('लॉगिन पासवर्ड कम से कम 6 अक्षरों का रखें।');return}
+ if(db.workers.some(w=>String(w.phone||'')===phone)){alert('इस मोबाइल नंबर से मजदूर पहले से जुड़ा हुआ है।');return}
+ const c=apiConfig();if(!c.base||!c.token){alert('पहले Cloud API URL और मालिक का Token सेट करके कनेक्ट करें। मजदूर का पासवर्ड सुरक्षित रूप से server पर सेव होगा।');return}
+ const worker={id:crypto.randomUUID?crypto.randomUUID():String(Date.now()+Math.random()),name,phone,wage,active:true};
+ db.workers.push(worker);
+ try{
+  const base=c.base.replace(/\/$/,'');
+  const sync=await fetch(base+'/owner/data',{method:'PUT',headers:{'Content-Type':'application/json','Authorization':'Bearer '+c.token},body:JSON.stringify(db)});
+  if(!sync.ok)throw new Error('मजदूर का रिकॉर्ड server पर सेव नहीं हुआ (HTTP '+sync.status+')');
+  const pr=await fetch(base+'/owner/workers/'+encodeURIComponent(worker.id)+'/password',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+c.token},body:JSON.stringify({password:pass})});
+  const pd=await pr.json();if(!pr.ok)throw new Error(pd.error||'पासवर्ड सेव नहीं हुआ');
+  localStorage.setItem(KEY,JSON.stringify(db));$('saveStatus').textContent='मजदूर और लॉगिन पासवर्ड server पर सेव हो गए।';
+  $('newName').value='';$('newPhone').value='';$('newWage').value='';$('newPassword').value='';render();
+  alert('मजदूर जोड़ दिया गया। मोबाइल नंबर और पासवर्ड से वह अपने ऐप में लॉगिन कर सकेगा।');
+ }catch(e){db.workers=db.workers.filter(w=>w.id!==worker.id);alert('मजदूर/पासवर्ड सेव नहीं हुआ: '+e.message+'\nइंटरनेट और Cloud API कनेक्शन जाँचें।');}
+};
+window.archiveWorker=id=>{if(confirm('इस मजदूर का खाता बंद करें? पुराना हिसाब सुरक्षित रहेगा।')){let w=db.workers.find(x=>x.id===id);w.active=false;save();render();}};
+window.restoreWorker=id=>{let w=db.workers.find(x=>x.id===id);w.active=true;save();render();};
+window.changeWage=id=>{let w=db.workers.find(x=>x.id===id),v=prompt(w.name+' की नई दिहाड़ी (₹)',w.wage);if(v!==null&&v.trim()!==''&&Number(v)>=0){w.wage=Number(v);save();render();}};
+window.setWorkerPassword=async id=>{
+ const w=db.workers.find(x=>x.id===id);if(!w)return;
+ if(!/^\d{10}$/.test(String(w.phone||''))){alert('पहले इस मजदूर का सही 10 अंकों का मोबाइल नंबर दर्ज करें।');return;}
+ const pass=prompt(w.name+' के लिए नया लॉगिन पासवर्ड बनाएँ (कम से कम 6 अक्षर):');
+ if(pass===null)return;
+ if(pass.length<6){alert('पासवर्ड कम से कम 6 अक्षरों का होना चाहिए।');return;}
+ const confirmPass=prompt('पासवर्ड दोबारा लिखें:');
+ if(pass!==confirmPass){alert('दोनों पासवर्ड मेल नहीं खाते।');return;}
+ const c=apiConfig();if(!c.base||!c.token){alert('पहले Cloud API URL और मालिक का Token सेट करके कनेक्ट करें। पासवर्ड सुरक्षित रूप से server पर सेट होगा।');return;}
+ try{
+  const r=await fetch(c.base.replace(/\/$/,'')+'/owner/workers/'+encodeURIComponent(id)+'/password',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+c.token},body:JSON.stringify({password:pass})});
+  const d=await r.json();if(!r.ok)throw new Error(d.error||'पासवर्ड सेट नहीं हुआ');
+  alert(w.name+' का लॉगिन पासवर्ड सेट हो गया। इसे मजदूर को सुरक्षित तरीके से बता दें।');
+ }catch(e){alert('पासवर्ड सेट नहीं हुआ: '+e.message);}
+};
+$('saveAttendance').onclick=()=>{let date=$('attDate').value;if(!date){alert('तारीख चुनें');return}activeWorkers().forEach(w=>{let selected=document.querySelector(`.choice.selected[data-day="${w.id}"]`);let days=selected?Number(selected.dataset.value):0;let i=db.attendance.findIndex(a=>a.wid===w.id&&a.date===date);if(i>=0)db.attendance.splice(i,1);if(days>0)db.attendance.push({wid:w.id,date,days,wage:Number(w.wage)});});save();render();alert('हाजिरी सेव हो गई।');};
+$('attendanceList').addEventListener('click',e=>{let b=e.target.closest('.choice');if(!b)return;document.querySelectorAll(`.choice[data-day="${b.dataset.day}"]`).forEach(x=>x.classList.remove('selected'));b.classList.add('selected');});
+$('allPresent').onclick=()=>{document.querySelectorAll('.choice[data-value="1"]').forEach(s=>{document.querySelectorAll(`.choice[data-day="${s.dataset.day}"]`).forEach(x=>x.classList.remove('selected'));s.classList.add('selected');});};
+function shiftAttendanceDate(delta){let d=new Date($('attDate').value+'T12:00:00');d.setDate(d.getDate()+delta);$('attDate').value=d.toISOString().slice(0,10);render();}
+$('prevDate').onclick=()=>shiftAttendanceDate(-1);
+$('nextDate').onclick=()=>shiftAttendanceDate(1);
+$('accountWorker').onchange=renderAccount;
+$('savePayment').onclick=()=>{let wid=$('paymentWorker').value,amount=Number($('payAmount').value),date=$('payDate').value;if(!wid||!date||!amount||amount<=0){alert('मजदूर, तारीख और सही रकम भरें।');return}db.payments.push({id:String(Date.now()),wid,date,amount,method:$('payMethod').value,note:$('payNote').value.trim()});save();$('payAmount').value='';$('payNote').value='';render();alert('पेमेंट सेव हो गया।');};
+$('attDate').onchange=render;$('reportMonth').onchange=renderReport;
+$('printReport').onclick=()=>{renderReport();window.print();};
+$('exportData').onclick=()=>{let blob=new Blob([JSON.stringify(db,null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='Gautam-Labour-Backup-'+today()+'.json';a.click();URL.revokeObjectURL(a.href);};
+$('importButton').onclick=()=>$('importFile').click();
+$('importFile').onchange=async e=>{let f=e.target.files[0];if(!f)return;try{let x=JSON.parse(await f.text());if(!Array.isArray(x.workers)||!Array.isArray(x.attendance)||!Array.isArray(x.payments))throw Error();if(confirm('मौजूदा डेटा की जगह बैकअप डेटा लोड होगा। जारी रखें?')){db=x;save();render();alert('बैकअप वापस आ गया।')}}catch(err){alert('यह सही बैकअप फ़ाइल नहीं है।')}e.target.value='';};
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('nav button').forEach(x=>x.classList.remove('active'));b.classList.add('active');document.querySelectorAll('.page').forEach(x=>x.classList.remove('active'));$(b.dataset.page).classList.add('active');if(b.dataset.page==='accounts')renderAccount();if(b.dataset.page==='report')renderReport();});
+$('apiBase').value=apiConfig().base||'';
+$('adminToken').value=apiConfig().token||'';
+$('connectCloud').onclick=async()=>{
+ const base=$('apiBase').value.trim().replace(/\/$/,'');
+ const token=$('adminToken').value.trim();
+ if(!base||!token){alert('API URL और मालिक का Token भरें।');return;}
+ localStorage.setItem(API_CFG,JSON.stringify({base,token}));
+ setCloudStatus('कनेक्ट हो रहा है…');
+ await pullFromCloud();
+ await syncToCloud();
+};
+render();
+pullFromCloud();
+</script>
+</body></html>
