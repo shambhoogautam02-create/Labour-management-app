@@ -37,6 +37,8 @@ http.createServer(async(req,res)=>{
    db={workers:x.workers.map(w=>{const old=oldWorkers.get(w.id)||{};return {...w,passwordSalt:old.passwordSalt,passwordHash:old.passwordHash}}),attendance:x.attendance,payments:x.payments};persist();return send(res,200,{ok:true});
   }
   if(p==='/api/attendance'&&req.method==='GET'){
+   if(auth(req)!==ADMIN_TOKEN)
+return send(res,401,{error:'Unauthorized'});
    const month=u.searchParams.get('month')||new Date().toISOString().slice(0,7);
    const records=db.attendance.filter(a=>a.date.startsWith(month));
    return send(res,200,{workers:db.workers.filter(w=>w.active!==false).map(w=>({id:w.id,name:w.name})),attendance:records});
