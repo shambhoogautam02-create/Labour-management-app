@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="hi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gautam Labour – Worker Account</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f6fb;color:#172033;font-family:Arial,sans-serif}
+header{background:#173b68;color:#fff;padding:18px}header h1{font-size:20px;margin:0}header p{font-size:13px;margin:6px 0 0;color:#dce8f7}
+main{max-width:850px;margin:18px auto;padding:0 12px}.card{background:#fff;border-radius:13px;padding:16px;margin:12px 0;box-shadow:0 2px 10px #17203312}
+label{display:block;font-size:13px;font-weight:700;margin:10px 0 5px}input{width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:8px;font-size:16px}
+button{border:0;border-radius:9px;background:#1765b1;color:#fff;padding:12px 16px;font-weight:700;margin-top:10px;width:100%}
+.muted{font-size:13px;color:#64748b}.error{color:#b42318;font-size:13px}.hidden{display:none!important}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:9px}.stat{background:#f2f6fc;padding:13px;border-radius:9px;font-size:13px}.stat strong{display:block;font-size:21px;margin-top:6px}
+.tablewrap{overflow:auto}table{width:100%;border-collapse:collapse;min-width:520px;font-size:13px}th,td{text-align:left;padding:10px 8px;border-bottom:1px solid #e5eaf1}th{background:#edf3fa}
+@media(min-width:650px){.stats{grid-template-columns:repeat(3,1fr)}}
+</style></head><body>
+<header><h1>Gautam Labour Manager</h1><p>मजदूर का व्यक्तिगत हिसाब-किताब</p></header>
+<main>
+<section class="card" id="loginCard"><h2>मजदूर लॉगिन</h2>
+<label>रजिस्टर्ड मोबाइल नंबर</label><input id="phone" inputmode="numeric" maxlength="10" placeholder="10 अंकों का मोबाइल नंबर">
+<label>पासवर्ड</label><input id="password" type="password" autocomplete="current-password" placeholder="मालिक द्वारा दिया गया पासवर्ड">
+<button id="loginBtn">लॉगिन करें</button>
+<p class="muted">अपना रजिस्टर्ड मोबाइल नंबर और मालिक द्वारा दिया गया पासवर्ड डालें। मजदूर इस पेज पर कोई रिकॉर्ड बदल नहीं सकता।</p><p id="msg" class="error"></p>
+<button type="button" id="showPublicAttendance" style="background:#475467">सभी मजदूरों की हाजिरी का चार्ट देखें</button>
+</section>
+<section class="card hidden" id="publicAttendanceCard">
+<h2>सभी मजदूरों की हाजिरी का चार्ट</h2>
+<p class="muted">यह सार्वजनिक रिपोर्ट है। इसमें केवल मजदूरों के नाम और चुने हुए महीने की हाजिरी दिखाई जाती है।</p>
+<label>महीना चुनें</label><input id="publicMonth" type="month">
+<div style="width:100%;overflow:auto;margin-top:12px"><canvas id="attendanceChart" height="320" style="display:block;min-width:320px;width:100%;height:320px"></canvas></div>
+<p class="muted" id="publicUpdated"></p>
+<button id="backToWorker" type="button" style="background:#667085">वापस मजदूर लॉगिन पर जाएँ</button>
+<p id="publicMsg" class="error"></p>
+</section>
+<section class="card hidden" id="dashboard">
+<div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h2 id="workerName">आपका हिसाब</h2><button style="width:auto;margin:0" id="logout">लॉगआउट</button></div>
+<div class="stats">
+<div class="stat">काम किए दिन<strong id="worked">0</strong></div>
+<div class="stat">कुल हाजिरी<strong id="attendance">0</strong></div>
+<div class="stat">कुल मजदूरी<strong id="wages">₹0</strong></div>
+<div class="stat">कुल भुगतान<strong id="paid">₹0</strong></div>
+<div class="stat">बाकी पैसे<strong id="due">₹0</strong></div>
+</div>
+<h3 style="margin-top:22px">भुगतान हिस्ट्री</h3>
+<div class="tablewrap"><table><thead><tr><th>तारीख</th><th>रकम</th><th>माध्यम</th><th>कमेंट</th></tr></thead><tbody id="payments"></tbody></table></div>
+<p class="muted">यह जानकारी केवल देखने के लिए है। हाजिरी और भुगतान में बदलाव केवल मालिक अपने ऐप से कर सकता है।</p>
+</section>
+</main>
+<script>
+const API='https://labour-management-app-l1kq.onrender.com/api';
+let token='';
+const $=id=>document.getElementById(id);
+function money(n){return '₹'+Number(n||0).toLocaleString('en-IN',{maximumFractionDigits:2})}
+async function login(){
+ const phone=$('phone').value.trim();
+ const password=$('password').value;
+ if(!/^\d{10}$/.test(phone)){$('msg').textContent='सही 10 अंकों का मोबाइल नंबर डालें।';return}
+ if(!password){$('msg').textContent='पासवर्ड डालें।';return}
+ $('msg').textContent='लॉगिन हो रहा है...';
+ $('loginBtn').disabled=true;
+ try{
+  const r=await fetch(API+'/auth/worker-login',{
+   method:'POST',
+   headers:{'Content-Type':'application/json'},
+   body:JSON.stringify({phone,password})
+  });
+  const d=await r.json();
+  if(!r.ok)throw new Error(d.error||'मोबाइल नंबर या पासवर्ड गलत है');
+  if(!d.token)throw new Error('सर्वर से लॉगिन टोकन नहीं मिला।');
+  token=d.token;
+  const sr=await fetch(API+'/worker/summary',{headers:{Authorization:'Bearer '+token}});
+  const s=await sr.json();
+  if(!sr.ok)throw new Error(s.error||'हिसाब लोड नहीं हुआ');
+  $('workerName').textContent=(d.worker?.name||'मजदूर')+' – आपका हिसाब';
+  $('worked').textContent=s.workedDays??0;
+  $('attendance').textContent=s.attendance??0;
+  $('wages').textContent=money(s.totalWages);
+  $('paid').textContent=money(s.paid);
+  $('due').textContent=money(s.due);
+  $('payments').innerHTML=(s.payments||[]).length?s.payments.map(p=>`<tr><td>${safe(p.date||'—')}</td><td>${money(p.amount)}</td><td>${safe(p.method||'—')}</td><td>${safe(p.note||'—')}</td></tr>`).join(''):'<tr><td colspan="4">अभी कोई भुगतान दर्ज नहीं है।</td></tr>';
+  $('loginCard').classList.add('hidden');
+  $('dashboard').classList.remove('hidden');
+ }catch(e){
+  token='';
+  $('msg').textContent=e.message||'लॉगिन नहीं हो पाया। इंटरनेट/API जाँचें।';
+ }finally{
+  $('loginBtn').disabled=false;
+ }
+}
+let publicAttendanceData=null;
+function localMonth(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')}
+function showPage(id){['loginCard','publicAttendanceCard','dashboard'].forEach(x=>$(x).classList.toggle('hidden',x!==id));}
+$('showPublicAttendance').onclick=()=>{showPage('publicAttendanceCard');loadPublicAttendance();};
+$('backToWorker').onclick=()=>showPage('loginCard');
+$('publicMonth').value=localMonth();
+$('publicMonth').onchange=loadPublicAttendance;
+async function loadPublicAttendance(){
+ const month=$('publicMonth').value||localMonth();
+ $('publicMsg').textContent='हाजिरी का चार्ट लोड हो रहा है…';
+ try{
+  // Public endpoint must return only active worker IDs/names and attendance records for this month.
+  const r=await fetch(API+'/attendance?month='+encodeURIComponent(month));
+  let d={};try{d=await r.json()}catch(_e){}
+  if(!r.ok)throw new Error(d.error||('चार्ट लोड नहीं हुआ (HTTP '+r.status+')'));
+  if(!Array.isArray(d.workers)||!Array.isArray(d.attendance))throw new Error('सर्वर से हाजिरी का सही डेटा नहीं मिला।');
+  publicAttendanceData=d;
+  renderPublicChart();
+  $('publicMsg').textContent='';
+  $('publicUpdated').textContent='रिपोर्ट का महीना: '+month;
+ }catch(e){
+  $('publicMsg').textContent=e.message||'चार्ट लोड नहीं हुआ। सर्वर/API जाँचें।';
+  const c=$('attendanceChart'),ctx=c.getContext('2d');ctx.clearRect(0,0,c.width,c.height);
+ }
+}
+function renderPublicChart(){
+ if(!publicAttendanceData)return;
+ const month=$('publicMonth').value||localMonth();
+ const workers=publicAttendanceData.workers||[];
+ const records=(publicAttendanceData.attendance||[]).filter(a=>String(a.date||'').startsWith(month));
+ const rows=workers.map(w=>({name:w.name||'मजदूर',days:records.filter(a=>String(a.wid)===String(w.id)).reduce((n,a)=>n+Number(a.days||0),0)})).sort((a,b)=>b.days-a.days);
+ drawAttendanceChart(rows);
+}
+function drawAttendanceChart(rows){
+ const canvas=$('attendanceChart'),ctx=canvas.getContext('2d');
+ const width=Math.max(canvas.parentElement.clientWidth,320),height=320,dpr=window.devicePixelRatio||1;
+ canvas.width=width*dpr;canvas.height=height*dpr;canvas.style.width=width+'px';canvas.style.height=height+'px';ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,width,height);
+ const left=42,right=12,top=16,bottom=90,plotW=Math.max(1,width-left-right),plotH=height-top-bottom,max=Math.max(1,...rows.map(x=>x.days));
+ ctx.font='11px Arial';ctx.fillStyle='#667085';ctx.strokeStyle='#e5eaf1';ctx.lineWidth=1;ctx.textAlign='left';
+ for(let i=0;i<=4;i++){const y=top+plotH*i/4;ctx.beginPath();ctx.moveTo(left,y);ctx.lineTo(width-right,y);ctx.stroke();ctx.fillText(String((max*(4-i)/4).toFixed(1).replace(/\.0$/,'')),5,y+4);}
+ if(!rows.length){ctx.fillStyle='#667085';ctx.font='14px Arial';ctx.fillText('इस महीने हाजिरी का रिकॉर्ड नहीं है।',left+8,top+plotH/2);return;}
+ const slot=plotW/rows.length,barW=Math.max(8,Math.min(38,slot*.58));
+ rows.forEach((x,i)=>{const h=x.days/max*plotH,bx=left+i*slot+(slot-barW)/2,by=top+plotH-h;ctx.fillStyle='#1765b1';ctx.fillRect(bx,by,barW,h);ctx.fillStyle='#344054';ctx.textAlign='center';ctx.font='10px Arial';ctx.fillText(String(x.days),bx+barW/2,Math.max(10,by-5));ctx.save();ctx.translate(bx+barW/2,top+plotH+8);ctx.rotate(-Math.PI/4);ctx.textAlign='right';ctx.fillText(x.name.slice(0,18),0,0);ctx.restore();});
+}
+window.addEventListener('resize',()=>{if(publicAttendanceData)renderPublicChart()});
+function safe(v){return String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+$('loginBtn').onclick=login;
+$('logout').onclick=()=>{token='';$('password').value='';$('msg').textContent='';showPage('loginCard');};
+</script></body></html>
