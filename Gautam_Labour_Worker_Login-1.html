@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="hi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gautam Labour – Worker Account</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f6fb;color:#172033;font-family:Arial,sans-serif}
+header{background:#173b68;color:#fff;padding:18px}header h1{font-size:20px;margin:0}header p{font-size:13px;margin:6px 0 0;color:#dce8f7}
+main{max-width:850px;margin:18px auto;padding:0 12px}.card{background:#fff;border-radius:13px;padding:16px;margin:12px 0;box-shadow:0 2px 10px #17203312}
+label{display:block;font-size:13px;font-weight:700;margin:10px 0 5px}input{width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:8px;font-size:16px}
+button{border:0;border-radius:9px;background:#1765b1;color:#fff;padding:12px 16px;font-weight:700;margin-top:10px;width:100%}
+.muted{font-size:13px;color:#64748b}.error{color:#b42318;font-size:13px}.hidden{display:none!important}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:9px}.stat{background:#f2f6fc;padding:13px;border-radius:9px;font-size:13px}.stat strong{display:block;font-size:21px;margin-top:6px}
+.tablewrap{overflow:auto}table{width:100%;border-collapse:collapse;min-width:520px;font-size:13px}th,td{text-align:left;padding:10px 8px;border-bottom:1px solid #e5eaf1}th{background:#edf3fa}
+@media(min-width:650px){.stats{grid-template-columns:repeat(3,1fr)}}
+</style></head><body>
+<header><h1>Gautam Labour Manager</h1><p>मजदूर का व्यक्तिगत हिसाब-किताब</p></header>
+<main>
+<section class="card" id="loginCard"><h2>मजदूर लॉगिन</h2>
+<label>रजिस्टर्ड मोबाइल नंबर</label><input id="phone" inputmode="numeric" maxlength="10" placeholder="10 अंकों का मोबाइल नंबर">
+<label>पासवर्ड</label><input id="password" type="password" autocomplete="current-password" placeholder="मालिक द्वारा दिया गया पासवर्ड">
+<button id="loginBtn">लॉगिन करें</button>
+<p class="muted">अपना रजिस्टर्ड मोबाइल नंबर और मालिक द्वारा दिया गया पासवर्ड डालें। मजदूर इस पेज पर कोई रिकॉर्ड बदल नहीं सकता।</p><p id="msg" class="error"></p>
+</section>
+<section class="card hidden" id="dashboard">
+<div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h2 id="workerName">आपका हिसाब</h2><button style="width:auto;margin:0" id="logout">लॉगआउट</button></div>
+<div class="stats">
+<div class="stat">काम किए दिन<strong id="worked">0</strong></div>
+<div class="stat">कुल हाजिरी<strong id="attendance">0</strong></div>
+<div class="stat">कुल मजदूरी<strong id="wages">₹0</strong></div>
+<div class="stat">कुल भुगतान<strong id="paid">₹0</strong></div>
+<div class="stat">बाकी पैसे<strong id="due">₹0</strong></div>
+</div>
+<h3 style="margin-top:22px">भुगतान हिस्ट्री</h3>
+<div class="tablewrap"><table><thead><tr><th>तारीख</th><th>रकम</th><th>माध्यम</th><th>कमेंट</th></tr></thead><tbody id="payments"></tbody></table></div>
+<p class="muted">यह जानकारी केवल देखने के लिए है। हाजिरी और भुगतान में बदलाव केवल मालिक अपने ऐप से कर सकता है।</p>
+</section>
+</main>
+<script>
+const API='/api';
+let token='';
+const $=id=>document.getElementById(id);
+function money(n){return '₹'+Number(n||0).toLocaleString('en-IN',{maximumFractionDigits:2})}
+async function login(){
+ const phone=$('phone').value.trim();
+ const password=$('password').value;
+ if(!/^\\d{10}$/.test(phone)){$('msg').textContent='सही 10 अंकों का मोबाइल नंबर डालें।';return}
+ if(!password){$('msg').textContent='पासवर्ड डालें।';return}
+ $('msg').textContent='लॉगिन हो रहा है...';
+ $('loginBtn').disabled=true;
+ try{
+  const r=await fetch(API+'/auth/worker-login',{
+   method:'POST',
+   headers:{'Content-Type':'application/json'},
+   body:JSON.stringify({phone,password})
+  });
+  const d=await r.json();
+  if(!r.ok)throw new Error(d.error||'मोबाइल नंबर या पासवर्ड गलत है');
+  if(!d.token)throw new Error('सर्वर से लॉगिन टोकन नहीं मिला।');
+  token=d.token;
+  const sr=await fetch(API+'/worker/summary',{headers:{Authorization:'Bearer '+token}});
+  const s=await sr.json();
+  if(!sr.ok)throw new Error(s.error||'हिसाब लोड नहीं हुआ');
+  $('workerName').textContent=(d.worker?.name||'मजदूर')+' – आपका हिसाब';
+  $('worked').textContent=s.workedDays??0;
+  $('attendance').textContent=s.attendance??0;
+  $('wages').textContent=money(s.totalWages);
+  $('paid').textContent=money(s.paid);
+  $('due').textContent=money(s.due);
+  $('payments').innerHTML=(s.payments||[]).length?s.payments.map(p=>`<tr><td>${safe(p.date||'—')}</td><td>${money(p.amount)}</td><td>${safe(p.method||'—')}</td><td>${safe(p.note||'—')}</td></tr>`).join(''):'<tr><td colspan="4">अभी कोई भुगतान दर्ज नहीं है।</td></tr>';
+  $('loginCard').classList.add('hidden');
+  $('dashboard').classList.remove('hidden');
+ }catch(e){
+  token='';
+  $('msg').textContent=e.message||'लॉगिन नहीं हो पाया। इंटरनेट/API जाँचें।';
+ }finally{
+  $('loginBtn').disabled=false;
+ }
+}
+function safe(v){return String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+$('loginBtn').onclick=login;
+$('logout').onclick=()=>{token='';$('dashboard').classList.add('hidden');$('loginCard').classList.remove('hidden');$('password').value='';$('msg').textContent='';};
+</script></body></html>
